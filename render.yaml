@@ -1,0 +1,23 @@
+services:
+  - type: web
+    name: telegram-music-movie-bot
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: API_ID
+        sync: false
+      - key: API_HASH
+        sync: false
+      - key: BOT_TOKEN
+        sync: false
+      - key: SESSION_STRING
+        sync: false
+      - key: SUDO_USERS
+        sync: false
+      - key: MAX_FILE_SIZE_MB
+        value: "600"
+      - key: VIDEO_QUALITY
+        value: "480p"
+      - key: AUTO_LEAVE_MINUTES
+        value: "5"
