@@ -1,6 +1,6 @@
 # Telegram Music & Movie Bot Pro
 
-A modular, Render-Free-Tier-ready Telegram Group Voice & Video Chat bot built with **Pyrofork**, **PyTgCalls 3.0.1**, **yt-dlp**, **psutil**, and **aiohttp**.
+A modular, Render-Free-Tier-ready Telegram Group Voice & Video Chat bot built with **Kurigram**, **PyTgCalls 3.0.1**, **yt-dlp**, **psutil**, and **aiohttp**.
 
 ## Features
 - **Movie & Video Streaming (<600 MB)**: Reply to any Telegram video/document or pass a query/URL with `/vplay`.
@@ -15,7 +15,7 @@ A modular, Render-Free-Tier-ready Telegram Group Voice & Video Chat bot built wi
 1. Get `API_ID` & `API_HASH` from [my.telegram.org](https://my.telegram.org) and `BOT_TOKEN` from [@BotFather](https://t.me/BotFather).
 2. Generate `SESSION_STRING` locally:
    ```bash
-   pip install pyrofork tgcrypto
+   pip install kurigram tgcrypto
    python gen_session.py
    ```
 3. Push this repo to GitHub and deploy on Render via **Blueprint** (`render.yaml`) or **Docker Web Service** (`free` plan).

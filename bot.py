@@ -2,7 +2,7 @@ import asyncio
 import logging
 
 from aiohttp import web
-from pyrogram import Client
+from pyrogram import Client, idle
 from pyrogram.types import Message
 from pytgcalls import PyTgCalls, filters as tg_filters
 
@@ -96,7 +96,7 @@ async def main() -> None:
     await call_py.start()
     logger.info("Bot, assistant, and PyTgCalls started.")
     try:
-        await asyncio.Event().wait()
+        await idle()
     finally:
         await runner.cleanup()
         await assistant.stop()
