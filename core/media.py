@@ -93,6 +93,7 @@ def _extract_sync(query: str, is_video: bool) -> Track:
         "no_warnings": True,
         "noplaylist": True,
         "default_search": "ytsearch1",
+        "extractor_args": {"youtube": {"player_client": ["android_vr", "web_embedded", "web"]}},
         **({"cookiefile": str(COOKIES_PATH)} if COOKIES_PATH.exists() else {}),
         "format": (
             "best[height<=480][ext=mp4]/best[height<=720]/best"
@@ -100,18 +101,31 @@ def _extract_sync(query: str, is_video: bool) -> Track:
             else "bestaudio/best"
         ),
     }
-    with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-        info = ydl.extract_info(query, download=False)
-        if "entries" in info:
-            info = info["entries"][0]
-        return Track(
-            title=info.get("title", "Unknown Title"),
-            source=info["url"],
-            is_video=is_video,
-            is_local=False,
-            duration=info.get("duration"),
-            webpage_url=info.get("webpage_url"),
-        )
+    try:
+        with yt_dlp.YoutubeDL(ydl_opts) as ydl:
+            info = ydl.extract_info(query, download=False)
+            if "entries" in info:
+                info = info["entries"][0]
+    except Exception:
+        # Fallback to SoundCloud for audio text searches if YouTube blocks cloud IP
+        if not is_video and not query.startswith("http"):
+            sc_opts = {**ydl_opts, "default_search": "scsearch1"}
+            with yt_dlp.YoutubeDL(sc_opts) as ydl:
+                info = ydl.extract_info(query, download=False)
+                if "entries" in info and info["entries"]:
+                    info = info["entries"][0]
+                else:
+                    raise
+        else:
+            raise
+    return Track(
+        title=info.get("title", "Unknown Title"),
+        source=info["url"],
+        is_video=is_video,
+        is_local=False,
+        duration=info.get("duration"),
+        webpage_url=info.get("webpage_url"),
+    )
 
 
 async def extract_yt_dlp(query: str, is_video: bool) -> Track:
@@ -182,8 +196,14 @@ async def download_telegram_media(
     reply_msg: Message,
     status_msg: Message,
 ) -> tuple[str, str, Optional[int]]:
+    assistant_msg = await assistant.get_messages(reply_msg.chat.id, reply_msg.id)
     media = (
-        reply_msg.video
+        assistant_msg.video
+        or assistant_msg.document
+        or assistant_msg.audio
+        or assistant_msg.voice
+        or assistant_msg.video_note
+        or reply_msg.video
         or reply_msg.document
         or reply_msg.audio
         or reply_msg.voice
@@ -202,8 +222,6 @@ async def download_telegram_media(
 
     title = getattr(media, "file_name", None) or getattr(media, "title", None) or "Telegram Media"
     duration = getattr(media, "duration", None)
-
-    assistant_msg = await assistant.get_messages(reply_msg.chat.id, reply_msg.id)
     last_edit = [0.0]
 
     async def progress(current: int, total: int) -> None:
