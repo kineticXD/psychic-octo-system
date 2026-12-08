@@ -6,6 +6,7 @@ from pyrogram import Client
 from pytgcalls import PyTgCalls, filters as tg_filters
 
 from config import API_HASH, API_ID, BOT_TOKEN, PORT, SESSION_STRING
+from core.media import purge_all_downloads
 from core.player import format_now_playing, get_control_keyboard, play_next
 from handlers.admin import register_admin_handlers
 from handlers.controls import register_control_handlers
@@ -72,6 +73,7 @@ async def start_web_server() -> web.AppRunner:
 
 
 async def main() -> None:
+    purge_all_downloads()
     runner = await start_web_server()
     await bot.start()
     await assistant.start()

@@ -9,7 +9,7 @@ import yt_dlp
 from pyrogram import Client
 from pyrogram.types import Message
 
-from config import DOWNLOAD_DIR, MAX_FILE_SIZE_MB, MAX_PLAYLIST_ITEMS
+from config import COOKIES_PATH, DOWNLOAD_DIR, MAX_FILE_SIZE_MB, MAX_PLAYLIST_ITEMS
 
 
 @dataclass
@@ -93,6 +93,7 @@ def _extract_sync(query: str, is_video: bool) -> Track:
         "no_warnings": True,
         "noplaylist": True,
         "default_search": "ytsearch1",
+        **({"cookiefile": str(COOKIES_PATH)} if COOKIES_PATH.exists() else {}),
         "format": (
             "best[height<=480][ext=mp4]/best[height<=720]/best"
             if is_video
@@ -124,6 +125,7 @@ def _search_sync(query: str, limit: int = 5) -> list[dict]:
         "no_warnings": True,
         "extract_flat": True,
         "default_search": f"ytsearch{limit}",
+        **({"cookiefile": str(COOKIES_PATH)} if COOKIES_PATH.exists() else {}),
     }
     with yt_dlp.YoutubeDL(ydl_opts) as ydl:
         info = ydl.extract_info(query, download=False)
@@ -149,6 +151,7 @@ def _playlist_sync(url: str, is_video: bool) -> list[Track]:
         "no_warnings": True,
         "extract_flat": True,
         "playlistend": MAX_PLAYLIST_ITEMS,
+        **({"cookiefile": str(COOKIES_PATH)} if COOKIES_PATH.exists() else {}),
     }
     with yt_dlp.YoutubeDL(ydl_opts) as ydl:
         info = ydl.extract_info(url, download=False)
@@ -222,11 +225,17 @@ async def download_telegram_media(
             pass
 
     target_name = f"{reply_msg.chat.id}_{reply_msg.id}_{int(time.time())}"
-    file_path = await assistant.download_media(
-        assistant_msg,
-        file_name=str(DOWNLOAD_DIR / target_name),
-        progress=progress,
-    )
-    if not file_path:
-        raise RuntimeError("Download failed.")
-    return file_path, title, duration
+    target_path = DOWNLOAD_DIR / target_name
+    try:
+        file_path = await assistant.download_media(
+            assistant_msg,
+            file_name=str(target_path),
+            progress=progress,
+        )
+        if not file_path:
+            raise RuntimeError("Download failed.")
+        return file_path, title, duration
+    except Exception:
+        for leftover in DOWNLOAD_DIR.glob(f"{target_name}*"):
+            cleanup_file(str(leftover))
+        raise

@@ -20,6 +20,7 @@ from core.player import (
     chat_locks,
     current_tracks,
     format_now_playing,
+    friendly_error,
     get_control_keyboard,
     play_track,
     queues,
@@ -87,7 +88,7 @@ def register_play_handlers(bot: Client, assistant: Client, call_py: PyTgCalls) -
                         reply_markup=get_control_keyboard(chat_id),
                     )
         except Exception as exc:
-            await status.edit_text(f"Error: `{exc}`")
+            await status.edit_text(f"Error: {friendly_error(exc)}")
 
     @bot.on_message(pyro_filters.command("play") & pyro_filters.group)
     async def cmd_play(_, message: Message) -> None:
@@ -223,4 +224,4 @@ def register_play_handlers(bot: Client, assistant: Client, call_py: PyTgCalls) -
                         reply_markup=get_control_keyboard(chat_id),
                     )
         except Exception as exc:
-            await cq.message.edit_text(f"Error: `{exc}`")
+            await cq.message.edit_text(f"Error: {friendly_error(exc)}")

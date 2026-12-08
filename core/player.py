@@ -124,6 +124,20 @@ async def play_track(call_py: PyTgCalls, chat_id: int, track: Track) -> Track:
     return track
 
 
+def friendly_error(exc: Exception) -> str:
+    msg = str(exc)
+    low = msg.lower()
+    if "noactivegroupcall" in low or "groupcall_invalid" in low or "group call" in low:
+        return "No active voice chat found. Start a voice chat in this group first."
+    if "not a participant" in low or "peer_id_invalid" in low or "channel_private" in low:
+        return "Assistant account is not in this group. Add your 2nd account to the group first."
+    if "floodwait" in low or "flood_wait" in low:
+        return f"Telegram rate limit hit ({msg}). Please wait a moment and try again."
+    if "sign in to confirm" in low or "bot" in low and "cookies" in low:
+        return "YouTube blocked this cloud IP. Add YT_COOKIES in Render env vars or reply to a Telegram video."
+    return msg
+
+
 async def play_next(call_py: PyTgCalls, bot, chat_id: int) -> Optional[Track]:
     async with chat_locks[chat_id]:
         prev = current_tracks.pop(chat_id, None)
@@ -132,19 +146,36 @@ async def play_next(call_py: PyTgCalls, bot, chat_id: int) -> Optional[Track]:
         if prev:
             if mode == "one":
                 prev.start_sec = 0
-                return await play_track(call_py, chat_id, prev)
-            if mode == "all":
+                try:
+                    return await play_track(call_py, chat_id, prev)
+                except Exception as exc:
+                    logger.warning("Loop-one failed for %s: %s", prev.title, exc)
+                    if prev.is_local:
+                        cleanup_file(prev.source)
+            elif mode == "all":
                 prev.start_sec = 0
                 queues[chat_id].append(prev)
             elif prev.is_local:
                 cleanup_file(prev.source)
 
-        if not queues[chat_id]:
-            schedule_idle_leave(call_py, bot, chat_id)
-            return None
+        while queues[chat_id]:
+            next_track = queues[chat_id].popleft()
+            try:
+                return await play_track(call_py, chat_id, next_track)
+            except Exception as exc:
+                logger.warning("Skipping failed track %s: %s", next_track.title, exc)
+                if next_track.is_local:
+                    cleanup_file(next_track.source)
+                try:
+                    await bot.send_message(
+                        chat_id,
+                        f"Skipped **{next_track.title}** (`{friendly_error(exc)}`)",
+                    )
+                except Exception:
+                    pass
 
-        next_track = queues[chat_id].popleft()
-        return await play_track(call_py, chat_id, next_track)
+        schedule_idle_leave(call_py, bot, chat_id)
+        return None
 
 
 def shuffle_queue(chat_id: int) -> int:
@@ -159,13 +190,9 @@ def format_now_playing(chat_id: int, track: Track) -> str:
     start_note = f" (from `{format_seconds(track.start_sec)}`)" if track.start_sec else ""
     dur = format_seconds(track.duration)
     return (
-        f"**Now Playing ({mode})**
-"
-        f"**Title:** {track.title}
-"
-        f"**Duration:** `{dur}`{start_note}
-"
-        f"**Quality:** `{chat_qualities[chat_id]}` | **Speed:** `{track.speed}x` | **Vol:** `{track.volume}%`
-"
+        f"**Now Playing ({mode})**\n"
+        f"**Title:** {track.title}\n"
+        f"**Duration:** `{dur}`{start_note}\n"
+        f"**Quality:** `{chat_qualities[chat_id]}` | **Speed:** `{track.speed}x` | **Vol:** `{track.volume}%`\n"
         f"**Requested by:** {track.requested_by}"
     )

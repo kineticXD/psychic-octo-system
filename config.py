@@ -31,3 +31,8 @@ VIDEO_QUALITY_MAP = {
     "720p": VideoQuality.HD_720p,
     "1080p": VideoQuality.FHD_1080p,
 }
+
+COOKIES_PATH = Path("/tmp/yt_cookies.txt")
+YT_COOKIES = os.environ.get("YT_COOKIES", "").strip()
+if YT_COOKIES:
+    COOKIES_PATH.write_text(YT_COOKIES, encoding="utf-8")
